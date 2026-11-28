@@ -1,0 +1,42 @@
+name: umkm-gandoang-qa
+
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${UMKM_PORT:-8082}:80"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: umkm_desa
+      DB_USERNAME: umkm
+      DB_PASSWORD: ${UMKM_DB_PASSWORD:-umkm-qa-local}
+      UMKM_SECRET_KEY: ${UMKM_SECRET_KEY:-umkm-gandoang-qa-local-only-key}
+    volumes:
+      - umkm_storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4.10@sha256:8dbcf531a03aade657e181b9cf2f1d1803ce621a1d55610cb44cb531ab7d7db6
+    environment:
+      MYSQL_ROOT_PASSWORD: ${UMKM_DB_ROOT_PASSWORD:-umkm-qa-root-local}
+      MYSQL_DATABASE: umkm_desa
+      MYSQL_USER: umkm
+      MYSQL_PASSWORD: ${UMKM_DB_PASSWORD:-umkm-qa-local}
+    volumes:
+      - umkm_db:/var/lib/mysql
+      - ./docker-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mysql --protocol=TCP -h 127.0.0.1 -u"$$MYSQL_USER" -p"$$MYSQL_PASSWORD" -D "$$MYSQL_DATABASE" -e 'SELECT 1'
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+volumes:
+  umkm_db:
+  umkm_storage:
